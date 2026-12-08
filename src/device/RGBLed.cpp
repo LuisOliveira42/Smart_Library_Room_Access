@@ -1,4 +1,4 @@
-#include "RGBLed.h"
+#include "device/RGBLed.h"
 
 #include <cerrno>
 #include <cstdio>
@@ -25,9 +25,8 @@ bool RGBLed::open(const std::string& path)
     fd = ::open(path.c_str(), O_WRONLY);
     if (fd < 0) {
         std::fprintf(stderr, "RGBLed: cannot open %s: %s\n", path.c_str(), std::strerror(errno));
-        return false;
     }
-    return true;
+    return fd >= 0;
 }
 
 bool RGBLed::isReady() const
@@ -37,16 +36,11 @@ bool RGBLed::isReady() const
 
 void RGBLed::changeColor(Color c)
 {
-    if(fd < 0){
-        return;
-    }
-    
-    if(c < COLOR_OFF || c > COLOR_BLUE){    // unknown value -> turn off
-        c = COLOR_OFF; 
-    }
+    char value = '0' + c;               // COLOR_RED (1) -> '1'
 
-    char value = static_cast<char>('0' + c);
-    if (::write(fd, &value, 1) != 1) {
-        std::fprintf(stderr, "RGBLed: write failed: %s\n", std::strerror(errno));
+    if (fd >= 0) {
+        if (::write(fd, &value, 1) != 1) {
+            std::fprintf(stderr, "RGBLed: write failed: %s\n", std::strerror(errno));
+        }
     }
 }
