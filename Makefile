@@ -2,7 +2,7 @@
 #
 #   make            -> program for the PC (to test the database/server parts)
 #   make pi         -> program for the Raspberry Pi 4 (Buildroot cross-compiler)
-#   make test       -> test programs for the PC (DatabaseTest, ReservationTest)
+#   make test       -> test programs for the PC (DatabaseTest, ReservationTest, AccessTest)
 #   make clean
 #
 # For "make pi" the Buildroot cross-compiler must be in the PATH:
@@ -37,12 +37,14 @@ pi:
 
 DB_SRC   = src/database/DatabaseEngine.cpp
 RES_SRC  = src/reservation/ReservationManager.cpp
+ACC_SRC  = $(wildcard src/access/*.cpp) $(wildcard src/device/*.cpp)
 
 test:
 	$(CXX) $(CXXFLAGS) tests/DatabaseTest.cpp $(DB_SRC) -o test_database $(LDLIBS)
 	$(CXX) $(CXXFLAGS) tests/ReservationTest.cpp $(RES_SRC) $(DB_SRC) -o test_reservation $(LDLIBS)
+	$(CXX) $(CXXFLAGS) tests/AccessTest.cpp $(ACC_SRC) $(DB_SRC) -o test_access $(LDLIBS)
 
 clean:
-	rm -f $(OBJ) $(TARGET) test_database test_reservation
+	rm -f $(OBJ) $(TARGET) test_database test_reservation test_access fake_led fake_lock
 
 .PHONY: all pi test clean
