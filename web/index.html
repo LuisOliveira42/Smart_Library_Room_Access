@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Library Room</title>
+<style>
+    * { box-sizing: border-box; }
+
+    body {
+        margin: 0;
+        font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+        background: #eef2f6;
+        color: #1c2b39;
+    }
+
+    .app {
+        max-width: 420px;
+        min-height: 100vh;
+        margin: 0 auto;
+        background: #ffffff;
+        display: flex;
+        flex-direction: column;
+    }
+
+    header {
+        background: #23527c;
+        color: #ffffff;
+        padding: 22px 20px;
+    }
+    header h1 { margin: 0; font-size: 20px; }
+    header p  { margin: 4px 0 0; font-size: 13px; opacity: 0.85; }
+
+    .screen {
+        flex: 1;
+        padding: 24px 20px;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .hidden { display: none; }
+
+    label {
+        font-size: 13px;
+        color: #4a5a6a;
+        margin: 14px 0 6px;
+    }
+
+    input, select {
+        font-size: 16px;
+        padding: 12px;
+        border: 1px solid #ccd5df;
+        border-radius: 8px;
+        background: #ffffff;
+        width: 100%;
+    }
+
+    button {
+        font-size: 16px;
+        padding: 13px;
+        border-radius: 8px;
+        border: 2px solid #23527c;
+        width: 100%;
+        cursor: pointer;
+    }
+    button:disabled { opacity: 0.5; }
+
+    .primary   { background: #23527c; color: #ffffff; margin-top: 26px; }
+    .secondary { background: #ffffff; color: #23527c; margin-top: 12px; }
+
+    .message-error { color: #c62828; font-size: 14px; margin-top: 14px; min-height: 18px; }
+
+    .note {
+        margin-top: auto;
+        padding-top: 24px;
+        text-align: center;
+        font-size: 12px;
+        color: #6b7a89;
+    }
+
+    /* Result screen */
+    .result { text-align: center; justify-content: center; }
+
+    .icon {
+        width: 72px;
+        height: 72px;
+        line-height: 72px;
+        border-radius: 50%;
+        margin: 0 auto 18px;
+        font-size: 38px;
+    }
+    .icon.ok    { background: #e3f3e6; color: #2e7d32; }
+    .icon.error { background: #fde6e6; color: #c62828; }
+
+    .result h2 { margin: 0 0 8px; font-size: 20px; }
+    .result h2.ok    { color: #2e7d32; }
+    .result h2.error { color: #c62828; }
+
+    .result p { margin: 0 0 16px; color: #4a5a6a; font-size: 14px; }
+
+    .slot {
+        display: inline-block;
+        background: #e8eef5;
+        border-radius: 8px;
+        padding: 8px 14px;
+        font-size: 14px;
+    }
+
+    .result .primary { margin-top: 60px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+    <header>
+        <h1>Smart Library Room</h1>
+        <p>Study room reservations</p>
+    </header>
+
+    <!-- Screen 1: form -->
+    <div id="formScreen" class="screen">
+        <label for="studentNumber">Student number</label>
+        <input id="studentNumber" type="number" inputmode="numeric" min="1" placeholder="e.g. 1111">
+
+        <label for="date">Date</label>
+        <input id="date" type="date">
+
+        <label for="hour">Hour</label>
+        <select id="hour"></select>
+
+        <button id="reserveButton" class="primary" onclick="sendRequest('POST')">Reserve room</button>
+        <button id="cancelButton" class="secondary" onclick="sendRequest('DELETE')">Cancel reservation</button>
+
+        <div id="formError" class="message-error"></div>
+
+        <div class="note">Reservations are made in 1-hour slots</div>
+    </div>
+
+    <!-- Screen 2: result -->
+    <div id="resultScreen" class="screen result hidden">
+        <div id="resultIcon" class="icon"></div>
+        <h2 id="resultTitle"></h2>
+        <p id="resultText"></p>
+        <div><span id="resultSlot" class="slot"></span></div>
+        <button class="primary" onclick="showForm()">Back</button>
+    </div>
+
+</div>
+
+<script>
+    // Opening hours of the library (first slot 08:00-09:00, last slot 19:00-20:00)
+    const FIRST_HOUR = 8;
+    const LAST_HOUR = 20;
+
+    // If the Raspberry Pi does not answer in 5 s, show "Server unreachable"
+    const TIMEOUT_MS = 5000;
+
+    // Text shown for each answer of the server: [title, text, ok?]
+    const CREATE_MESSAGES = {
+        OK:           ["Reservation confirmed", "Use your student card at the door", true],
+        OVERLAP:      ["This hour is already reserved", "Please choose another hour", false],
+        INVALID_SLOT: ["Invalid hour", "Choose a full hour in the future", false],
+        NOT_FOUND:    ["Student not registered", "Check your student number", false],
+        ERROR:        ["Something went wrong", "Please try again", false]
+    };
+
+    const CANCEL_MESSAGES = {
+        OK:           ["Reservation cancelled", "This hour is free again", true],
+        INVALID_SLOT: ["Invalid hour", "Choose a full hour in the future", false],
+        NOT_FOUND:    ["Reservation not found", "You have no reservation at this hour", false],
+        ERROR:        ["Something went wrong", "Please try again", false]
+    };
+
+    // Writes a number with 2 digits: 8 -> "08"
+    function twoDigits(n) {
+        return String(n).padStart(2, "0");
+    }
+
+    // Runs once when the page opens: fills the hour list and today's date
+    function setupForm() {
+        const hourSelect = document.getElementById("hour");
+        for (let h = FIRST_HOUR; h < LAST_HOUR; h++) {
+            const option = document.createElement("option");
+            option.value = h;
+            option.textContent = twoDigits(h) + ":00 – " + twoDigits(h + 1) + ":00";
+            hourSelect.appendChild(option);
+        }
+
+        const today = new Date();
+        const todayText = today.getFullYear() + "-" + twoDigits(today.getMonth() + 1) + "-" + twoDigits(today.getDate());
+        const dateInput = document.getElementById("date");
+        dateInput.value = todayText;
+        dateInput.min = todayText;
+    }
+
+    // Converts the chosen date and hour into seconds since 1970 (time_t on the Pi).
+    // Example: 28/10/2026 17:00 -> 1793206800
+    function beginTime(dateText, hour) {
+        const parts = dateText.split("-");                     // "2026-10-28" -> ["2026","10","28"]
+        const year = Number(parts[0]);
+        const month = Number(parts[1]) - 1;                    // in JavaScript January is 0
+        const day = Number(parts[2]);
+        const date = new Date(year, month, day, hour, 0, 0);   // phone's local time
+        return Math.floor(date.getTime() / 1000);              // milliseconds -> seconds
+    }
+
+    // Text like "28/10/2026 · 17:00 – 18:00" for the result screen
+    function slotText(dateText, hour) {
+        const parts = dateText.split("-");
+        return parts[2] + "/" + parts[1] + "/" + parts[0] + " · " +
+               twoDigits(hour) + ":00 – " + twoDigits(hour + 1) + ":00";
+    }
+
+    // Called by the two buttons. method = "POST" (reserve) or "DELETE" (cancel)
+    async function sendRequest(method) {
+        const studentNumber = Number(document.getElementById("studentNumber").value);
+        const dateText = document.getElementById("date").value;
+        const hour = Number(document.getElementById("hour").value);
+        const errorBox = document.getElementById("formError");
+
+        errorBox.textContent = "";
+
+        if (!Number.isInteger(studentNumber) || studentNumber <= 0) {
+            errorBox.textContent = "Please write your student number.";
+        } else if (dateText === "") {
+            errorBox.textContent = "Please choose a date.";
+        } else {
+            const body = { studentNumber: studentNumber, begin: beginTime(dateText, hour) };
+            let result = "UNREACHABLE";
+
+            setButtonsEnabled(false);
+            try {
+                // Sends the request to the Raspberry Pi and waits for the answer
+                const response = await fetch("/reservation", {
+                    method: method,
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(body),
+                    signal: AbortSignal.timeout(TIMEOUT_MS)
+                });
+                const answer = await response.json();          // {"result":"OK"}
+                result = answer.result;
+            } catch (error) {
+                result = "UNREACHABLE";                        // no network or no answer
+            }
+            setButtonsEnabled(true);
+
+            showResult(method, result, slotText(dateText, hour));
+        }
+    }
+
+    function setButtonsEnabled(enabled) {
+        document.getElementById("reserveButton").disabled = !enabled;
+        document.getElementById("cancelButton").disabled = !enabled;
+    }
+
+    // Shows screen 2 with the message for this result
+    function showResult(method, result, slot) {
+        let message = ["Server unreachable", "Check that you are connected to the room network", false];
+
+        if (result !== "UNREACHABLE") {
+            const messages = (method === "POST") ? CREATE_MESSAGES : CANCEL_MESSAGES;
+            message = messages[result] || messages.ERROR;
+        }
+
+        const ok = message[2];
+        const icon = document.getElementById("resultIcon");
+        const title = document.getElementById("resultTitle");
+
+        icon.textContent = ok ? "✓" : "✕";
+        icon.className = ok ? "icon ok" : "icon error";
+        title.textContent = message[0];
+        title.className = ok ? "ok" : "error";
+        document.getElementById("resultText").textContent = message[1];
+        document.getElementById("resultSlot").textContent = slot;
+
+        document.getElementById("formScreen").classList.add("hidden");
+        document.getElementById("resultScreen").classList.remove("hidden");
+    }
+
+    // "Back" button: returns to screen 1 (the form keeps what was written)
+    function showForm() {
+        document.getElementById("resultScreen").classList.add("hidden");
+        document.getElementById("formScreen").classList.remove("hidden");
+    }
+
+    setupForm();
+</script>
+</body>
+</html>
