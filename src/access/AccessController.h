@@ -20,6 +20,8 @@ public:
     void run();                 // never returns
 
 private:
+
+    void log(const std::string& cardID, AccessResult result);   // prints the card and the result
     CardQueue& queue;
     AccessValidator validator;
     Door& door;

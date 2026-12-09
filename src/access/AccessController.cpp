@@ -1,5 +1,6 @@
 #include "access/AccessController.h"
 
+#include <cstdio>
 #include <ctime>
 #include <string>
 
@@ -16,7 +17,22 @@ void AccessController::run()
         if (!cardID.empty()) {                     // empty = the receive failed
             AccessResult result = validator.validate(cardID, time(nullptr));
             door.apply(result);
+            log(cardID, result);
             timer.arm();
         }
     }
+}
+
+/* One line on the console for each card, to test on the Pi and in the demo. */
+void AccessController::log(const std::string& cardID, AccessResult result)
+{
+    const char* text = "DENIED";
+
+    if (result == ACCESS_GRANTED) {
+        text = "GRANTED";
+    } else if (result == ACCESS_NO_RESERVATION) {
+        text = "NO_RESERVATION";
+    }
+    std::printf("Card %s: %s\n", cardID.c_str(), text);
+    std::fflush(stdout);
 }
