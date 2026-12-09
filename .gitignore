@@ -1,0 +1,5 @@
+*.o
+smartlibrary
+test_database
+test_reservation
+*.db
