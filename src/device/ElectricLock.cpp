@@ -1,4 +1,4 @@
-#include "ElectricLock.h"
+#include "device/ElectricLock.h"
 
 #include <cerrno>
 #include <cstdio>
@@ -6,35 +6,37 @@
 #include <fcntl.h>
 #include <unistd.h>
 
-ElectricLock(const std::string& path) : fd(-1)
+ElectricLock::ElectricLock(const std::string& path) : fd(-1)
 {
     open(path);
 }
 
 ElectricLock::~ElectricLock()
 {
-    if(fd>=0){
-        lock();
+    if (fd >= 0) {
+        lock();                     // never leave the door unlocked
         ::close(fd);
     }
 }
 
+/* "::open" is needed because this member function hides the global open(). */
 bool ElectricLock::open(const std::string& path)
 {
-    fd = ::open(path.c:str(), O_WRONLY);
-    if (fd<0) {
-        std::fprint(stderr, "Electric Lock can not open %s: %s\n", path.c_str(), std::strerror(error))
+    fd = ::open(path.c_str(), O_WRONLY);
+    if (fd < 0) {
+        std::fprintf(stderr, "ElectricLock: cannot open %s: %s\n", path.c_str(), std::strerror(errno));
     }
+    return fd >= 0;
 }
 
-bool ElectricLock::isReady()
+bool ElectricLock::isReady() const
 {
     return fd >= 0;
 }
 
 void ElectricLock::unlock()
 {
-    writeValue('1');    
+    writeValue('1');
 }
 
 void ElectricLock::lock()
@@ -42,3 +44,11 @@ void ElectricLock::lock()
     writeValue('0');
 }
 
+void ElectricLock::writeValue(char value)
+{
+    if (fd >= 0) {
+        if (::write(fd, &value, 1) != 1) {
+            std::fprintf(stderr, "ElectricLock: write failed: %s\n", std::strerror(errno));
+        }
+    }
+}

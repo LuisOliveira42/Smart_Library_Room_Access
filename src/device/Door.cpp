@@ -1,13 +1,14 @@
-#include "Door.h"
+#include "device/Door.h"
 
+/* led and lock are built (devices opened) before the body runs. */
 Door::Door(const std::string& ledPath, const std::string& lockPath) : led(ledPath), lock(lockPath)
 {
-    pthreads_mutex_init(&hwMutex, nullptr);
+    pthread_mutex_init(&hwMutex, nullptr);
 }
 
 Door::~Door()
 {
-    pthreads_mutex_destroy(&hwMutex);
+    pthread_mutex_destroy(&hwMutex);
 }
 
 bool Door::isReady() const
@@ -17,8 +18,8 @@ bool Door::isReady() const
 
 void Door::apply(AccessResult r)
 {
-    pthreads_mutex_lock(&hwMutex);
-    switch(r){
+    pthread_mutex_lock(&hwMutex);
+    switch (r) {
         case ACCESS_GRANTED:
             led.changeColor(COLOR_GREEN);
             lock.unlock();
@@ -31,18 +32,14 @@ void Door::apply(AccessResult r)
             led.changeColor(COLOR_RED);
             lock.lock();
             break;
-        default:
-            led.changeColor(COLOR_OFF);
-            lock.lock();
-            break;
     }
-    pthreads_mutex_unlock(&hwMutex);
+    pthread_mutex_unlock(&hwMutex);
 }
 
 void Door::reset()
 {
-    pthreads_mutex_lock(&hwMutex);
+    pthread_mutex_lock(&hwMutex);
     led.changeColor(COLOR_OFF);
     lock.lock();
-    pthreads_mutex_unlock(&hwMutex);
+    pthread_mutex_unlock(&hwMutex);
 }
