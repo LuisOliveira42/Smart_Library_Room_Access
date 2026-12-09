@@ -3,3 +3,6 @@ smartlibrary
 test_database
 test_reservation
 *.db
+test_access
+fake_led
+fake_lock
