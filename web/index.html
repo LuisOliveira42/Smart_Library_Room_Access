@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library Room Reservation</title>
+<style>
+    body { font-family: Arial, sans-serif; max-width: 360px; margin: 30px auto; padding: 0 10px; }
+    label { display: block; margin-top: 12px; }
+    input, select, button { width: 100%; padding: 8px; margin-top: 4px; font-size: 16px; }
+    button { margin-top: 16px; }
+    #result { margin-top: 16px; font-weight: bold; }
+</style>
+</head>
+<body>
+<h1>Library Room Reservation</h1>
+
+<label>Student number <input id="student" type="number"></label>
+<label>Date <input id="date" type="date"></label>
+<label>Hour <select id="hour"></select></label>
+
+<button onclick="send('POST')">Reserve</button>
+<button onclick="send('DELETE')">Cancel</button>
+
+<p id="result"></p>
+
+<script>
+    // Fill the hour list with full hours 00:00 .. 23:00
+    var hourSelect = document.getElementById("hour");
+    for (var h = 0; h < 24; h++) {
+        var text = (h < 10 ? "0" : "") + h + ":00";
+        hourSelect.innerHTML += '<option value="' + h + '">' + text + '</option>';
+    }
+
+    var messages = {
+        OK: "Done.",
+        NOT_FOUND: "Student or reservation not found.",
+        OVERLAP: "That hour is already reserved.",
+        INVALID_SLOT: "Invalid hour (it must be a full hour in the future).",
+        ERROR: "Server error."
+    };
+
+    function send(method) {
+        var studentNumber = Number(document.getElementById("student").value);
+        var date = document.getElementById("date").value;   // "YYYY-MM-DD"
+        var hour = Number(hourSelect.value);
+        var result = document.getElementById("result");
+
+        if (!studentNumber || !date) {
+            result.textContent = "Fill in the student number and the date.";
+            return;
+        }
+
+        // Local date + hour -> Unix time in seconds
+        var parts = date.split("-");
+        var begin = new Date(parts[0], parts[1] - 1, parts[2], hour).getTime() / 1000;
+
+        fetch("/reservation", {
+            method: method,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ studentNumber: studentNumber, begin: begin })
+        })
+        .then(function (response) { return response.json(); })
+        .then(function (data) { result.textContent = messages[data.result] || data.result; })
+        .catch(function () { result.textContent = "Cannot reach the server."; });
+    }
+</script>
+</body>
+</html>

@@ -1,12 +1,7 @@
 #ifndef DEVICE_DOOR_H
 #define DEVICE_DOOR_H
 
-/*
- * Package: Device
- * The door = RGB LED + electric lock, always changed together.
- * apply() is called by tAccess and reset() by tDoorTimer (5 s later),
- * so both lock hwMutex.
- */
+// The door = RGB LED + electric lock. apply() runs in tAccess, reset() in tDoorTimer.
 
 #include <pthread.h>
 #include <string>
@@ -16,17 +11,17 @@
 
 class Door {
 public:
-    Door(const std::string& ledPath, const std::string& lockPath);
-    ~Door();                                // destroys hwMutex
+    Door(const string& ledPath, const string& lockPath);
+    ~Door();
 
-    bool isReady() const;                   // LED and lock devices are open
-    void apply(AccessResult r);             // shows the result of a card read
-    void reset();                           // LED off and door locked (after 5 s)
+    bool isReady();
+    void apply(AccessResult r);
+    void reset();
 
 private:
     RGBLed led;
     ElectricLock lock;
-    pthread_mutex_t hwMutex;                // one thread at a time on the hardware
+    pthread_mutex_t hwMutex;    // one thread at a time on the hardware
 };
 
-#endif // DEVICE_DOOR_H
+#endif

@@ -1,26 +1,22 @@
 #ifndef DEVICE_ELECTRICLOCK_H
 #define DEVICE_ELECTRICLOCK_H
 
-#include <string>
+// Electric lock through the /dev/lock driver: '1' = unlocked, '0' = locked.
 
-/* Controls the electric lock through the /dev/lock driver (lock.ko).
- * The driver takes one character: '1' = unlocked, '0' = locked. */
+#include <string>
+#include "common/Types.h"
+
 class ElectricLock {
 public:
-    ElectricLock(const std::string& path);            // opens the device
-    ~ElectricLock();                                  // locks + closes the device
+    ElectricLock(const string& path);
+    ~ElectricLock();
 
-    ElectricLock(const ElectricLock&) = delete;
-    ElectricLock& operator=(const ElectricLock&) = delete;
-
-    bool isReady() const;
+    bool isReady();
     void unlock();
     void lock();
 
 private:
     int fd;
-    bool open(const std::string& path);
-    void writeValue(char value);                      // writes '0' or '1' to the driver
 };
 
-#endif // DEVICE_ELECTRICLOCK_H
+#endif
