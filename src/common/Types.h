@@ -32,8 +32,7 @@ enum DbResult {
     DB_ERROR
 };
 
-/* Colors of the RGB LED. The numeric value is the character written to
- * /dev/rgbled ("0".."3"), so it must match the rgbled.ko driver. */
+/* Colors of the RGB LED: the value is the character written to /dev/rgbled. */
 enum Color {
     COLOR_OFF   = 0,
     COLOR_RED   = 1,
@@ -48,7 +47,7 @@ enum AccessResult {
     ACCESS_NO_RESERVATION    // blue LED, door stays locked
 };
 
-/* Duration of one reservation slot, in seconds (1 hour). */
+/* One reservation slot = 1 hour, in seconds. */
 const time_t SLOT_SECONDS = 3600;
 
 #endif // COMMON_TYPES_H

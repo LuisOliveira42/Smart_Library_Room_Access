@@ -1,26 +1,21 @@
 #ifndef DEVICE_RGBLED_H
 #define DEVICE_RGBLED_H
- 
+
+// RGB LED through the /dev/rgbled driver: '0' off, '1' red, '2' green, '3' blue.
+
 #include <string>
 #include "common/Types.h"
- 
-/* Controls the RGB LED through the /dev/rgbled driver (rgbled.ko).
- * The driver takes one character: '0'=OFF '1'=RED '2'=GREEN '3'=BLUE,
- * which is exactly the numeric value of the Color enum. */
+
 class RGBLed {
 public:
-    RGBLed(const std::string& path);       // opens the device
-    ~RGBLed();                                      // LED off + closes the device
- 
-    RGBLed(const RGBLed&) = delete;
-    RGBLed& operator=(const RGBLed&) = delete;
- 
-    bool isReady() const;
+    RGBLed(const string& path);
+    ~RGBLed();
+
+    bool isReady();
     void changeColor(Color c);
- 
+
 private:
     int fd;
-    bool open(const std::string& path);
 };
- 
+
 #endif

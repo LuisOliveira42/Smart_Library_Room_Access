@@ -1,15 +1,8 @@
 #ifndef ACCESS_DOORTIMER_H
 #define ACCESS_DOORTIMER_H
 
-/*
- * Package: Access
- * Turns the LED off and locks the door some seconds after a card
- * ("tDoorTimer flowchart").
- *   arm()  -> called by tAccess: starts (or restarts) the timer with setitimer
- *   run()  -> body of tDoorTimer: sleeps in sigwait until SIGALRM, then door.reset()
- * SIGALRM must be blocked in main BEFORE any pthread_create, so that every
- * thread inherits the block and only sigwait() in tDoorTimer receives it.
- */
+// Body of tDoorTimer: waits for SIGALRM (sigwait), then LED off and door locked.
+// arm() (from tAccess) starts the timer again. main must block SIGALRM before creating threads.
 
 #include "device/Door.h"
 
@@ -25,4 +18,4 @@ private:
     int seconds;
 };
 
-#endif // ACCESS_DOORTIMER_H
+#endif

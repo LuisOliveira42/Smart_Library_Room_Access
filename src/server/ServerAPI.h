@@ -1,15 +1,8 @@
 #ifndef SERVER_SERVERAPI_H
 #define SERVER_SERVERAPI_H
 
-/*
- * Package: Server
- * HTTP server of the web APP (thread tServer), made with Mongoose 7.24.
- *   GET /                -> files of the APP (/var/www/index.html)
- *   POST /reservation    -> ReservationManager::create
- *   DELETE /reservation  -> ReservationManager::cancel
- * Body of POST/DELETE: {"studentNumber": 1111, "begin": 1798477200}
- * Answer: {"result": "OK" | "NOT_FOUND" | "OVERLAP" | "INVALID_SLOT" | "ERROR"}
- */
+// HTTP server of the web app (thread tServer), made with Mongoose.
+// GET / -> /var/www, POST /reservation -> create, DELETE /reservation -> cancel.
 
 #include "mongoose.h"
 #include "common/Types.h"
@@ -18,10 +11,10 @@
 
 class ServerAPI {
 public:
-    ServerAPI(DatabaseEngine& db, int serverPort);   // mg_mgr_init
-    ~ServerAPI();                                    // mg_mgr_free
+    ServerAPI(DatabaseEngine& db, int serverPort);
+    ~ServerAPI();
 
-    void run();                                      // body of tServer (never returns)
+    void run();   // never returns
 
 private:
     struct mg_mgr mgr;
@@ -33,4 +26,4 @@ private:
     void sendResult(struct mg_connection* c, DbResult result);
 };
 
-#endif // SERVER_SERVERAPI_H
+#endif

@@ -1,9 +1,8 @@
 #include "device/Door.h"
 
-/* led and lock are built (devices opened) before the body runs. */
-Door::Door(const std::string& ledPath, const std::string& lockPath) : led(ledPath), lock(lockPath)
+Door::Door(const string& ledPath, const string& lockPath) : led(ledPath), lock(lockPath)
 {
-    pthread_mutex_init(&hwMutex, nullptr);
+    pthread_mutex_init(&hwMutex, NULL);
 }
 
 Door::~Door()
@@ -11,7 +10,7 @@ Door::~Door()
     pthread_mutex_destroy(&hwMutex);
 }
 
-bool Door::isReady() const
+bool Door::isReady()
 {
     return led.isReady() && lock.isReady();
 }

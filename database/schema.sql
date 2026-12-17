@@ -1,27 +1,22 @@
--- Smart Library Room Access - SQLite schema (one room)
--- Create the database file with:
---   sqlite3 library.db < schema.sql
--- and copy library.db to the Raspberry Pi (/root/library.db).
+-- Smart Library Room Access database. Create with: sqlite3 library.db < schema.sql
+-- then copy library.db to the Raspberry Pi (/root/library.db).
 
-PRAGMA foreign_keys = ON;
-
-CREATE TABLE IF NOT EXISTS users (
+CREATE TABLE users (
     student_number INTEGER PRIMARY KEY,
-    card_id        TEXT    NOT NULL UNIQUE
+    card_id        TEXT NOT NULL UNIQUE
 );
 
-CREATE TABLE IF NOT EXISTS reservations (
-    begin_time     INTEGER PRIMARY KEY,          -- Unix time, full hour
+CREATE TABLE reservations (
+    begin_time     INTEGER PRIMARY KEY,   -- Unix time of a full hour
     student_number INTEGER NOT NULL REFERENCES users(student_number)
 );
 
-CREATE TABLE IF NOT EXISTS access_records (
+CREATE TABLE access_records (
     record_id      INTEGER PRIMARY KEY AUTOINCREMENT,
     student_number INTEGER NOT NULL REFERENCES users(student_number),
-    access_time    INTEGER NOT NULL              -- Unix time
+    access_time    INTEGER NOT NULL       -- Unix time
 );
 
--- Test users (replace the card IDs with the UIDs of your test cards,
--- as printed by the RFID test program).
-INSERT OR IGNORE INTO users (student_number, card_id) VALUES (1111, 'A1B2C3D4');
-INSERT OR IGNORE INTO users (student_number, card_id) VALUES (2222, '11223344');
+-- Test users (replace the card IDs with the UIDs of your test cards)
+INSERT INTO users VALUES (1111, 'A1B2C3D4');
+INSERT INTO users VALUES (2222, '11223344');

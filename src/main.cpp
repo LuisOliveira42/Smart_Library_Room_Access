@@ -1,18 +1,9 @@
-/*
- * Smart Library Room Access - main program (runs on the Raspberry Pi as root).
- *
- *   1. block SIGALRM (before any thread, so every thread inherits the block
- *      and only sigwait() in tDoorTimer receives it)
- *   2. create the objects and check isReady() (Error Handling table:
- *      if something fails, no thread starts and the door stays locked)
- *   3. create the 4 threads with their priorities (SCHED_FIFO)
- */
+// Smart Library Room Access - main program (runs on the Raspberry Pi as root).
 
 #include <csignal>
 #include <cstdio>
-#include <cstring>
+#include <cstdlib>
 #include <pthread.h>
-#include <sched.h>
 
 #include "access/AccessController.h"
 #include "access/CardQueue.h"
@@ -22,103 +13,77 @@
 #include "nfc/NFCListener.h"
 #include "server/ServerAPI.h"
 
-static const char* DB_PATH    = "/root/library.db";
-static const char* LED_PATH   = "/dev/rgbled";
-static const char* LOCK_PATH  = "/dev/lock";
-static const char* SPI_PATH   = "/dev/spidev0.0";
-static const int   DOOR_SECONDS = 5;
-static const int   HTTP_PORT    = 80;
-
-/* Priorities of the "Threads" table (SCHED_FIFO: higher number = more urgent) */
-static const int PRIO_NFC       = 40;          // very high
-static const int PRIO_ACCESS    = 30;          // high
-static const int PRIO_DOORTIMER = 20;          // medium
-static const int PRIO_SERVER    = 10;          // low
-
-/* pthread_create can only call a plain function: each one gets its object
- * back from the void* argument and runs it. */
-static void* tNFC(void* arg)
+void* tNFC(void* arg)
 {
     ((NFCListener*) arg)->run();
-    return nullptr;
+    return NULL;
 }
 
-static void* tAccess(void* arg)
+void* tAccess(void* arg)
 {
     ((AccessController*) arg)->run();
-    return nullptr;
+    return NULL;
 }
 
-static void* tDoorTimer(void* arg)
+void* tDoorTimer(void* arg)
 {
     ((DoorTimer*) arg)->run();
-    return nullptr;
+    return NULL;
 }
 
-static void* tServer(void* arg)
+void* tServer(void* arg)
 {
     ((ServerAPI*) arg)->run();
-    return nullptr;
+    return NULL;
 }
 
-/* Creates one thread with SCHED_FIFO and the given priority. */
-static bool createThread(pthread_t* thread, void* (*function)(void*), void* arg, int priority)
+// Creates a thread with SCHED_FIFO and the given priority (higher = more urgent).
+pthread_t startThread(void* (*function)(void*), void* arg, int priority)
 {
+    pthread_t thread;
     pthread_attr_t attr;
     struct sched_param param;
-    int rc;
-
-    std::memset(&param, 0, sizeof(param));
     param.sched_priority = priority;
 
     pthread_attr_init(&attr);
-    pthread_attr_setinheritsched(&attr, PTHREAD_EXPLICIT_SCHED);   // use these values, not main's
+    pthread_attr_setinheritsched(&attr, PTHREAD_EXPLICIT_SCHED);
     pthread_attr_setschedpolicy(&attr, SCHED_FIFO);
     pthread_attr_setschedparam(&attr, &param);
-
-    rc = pthread_create(thread, &attr, function, arg);
-    if (rc != 0) {
-        std::fprintf(stderr, "main: cannot create thread: %s\n", std::strerror(rc));
+    if (pthread_create(&thread, &attr, function, arg) != 0) {
+        printf("Cannot create thread (run as root)\n");
+        exit(1);
     }
-
     pthread_attr_destroy(&attr);
-    return rc == 0;
+    return thread;
 }
 
 int main()
 {
-    int exitCode = 1;
-
+    // Block SIGALRM before creating threads, so only sigwait() in tDoorTimer gets it.
     sigset_t set;
     sigemptyset(&set);
     sigaddset(&set, SIGALRM);
-    pthread_sigmask(SIG_BLOCK, &set, nullptr);
+    pthread_sigmask(SIG_BLOCK, &set, NULL);
 
-    DatabaseEngine db(DB_PATH);
-    Door door(LED_PATH, LOCK_PATH);
+    DatabaseEngine db("/root/library.db");
+    Door door("/dev/rgbled", "/dev/lock");
     CardQueue queue;
-    NFCListener nfc(queue, SPI_PATH);
-    DoorTimer timer(door, DOOR_SECONDS);
+    NFCListener nfc(queue, "/dev/spidev0.0");
+    DoorTimer timer(door, 5);
     AccessController controller(queue, db, door, timer);
-    ServerAPI server(db, HTTP_PORT);
+    ServerAPI server(db, 80);
 
-    if (db.isReady() && door.isReady() && queue.isReady() && nfc.isReady()) {
-        pthread_t threadNFC;
-        pthread_t threadAccess;
-        pthread_t threadDoorTimer;
-        pthread_t threadServer;
-
-        if (createThread(&threadDoorTimer, tDoorTimer, &timer, PRIO_DOORTIMER) &&
-            createThread(&threadAccess, tAccess, &controller, PRIO_ACCESS) &&
-            createThread(&threadServer, tServer, &server, PRIO_SERVER) &&
-            createThread(&threadNFC, tNFC, &nfc, PRIO_NFC)) {
-
-            std::printf("Smart Library Room Access running\n");
-            pthread_join(threadNFC, nullptr);   // the threads never end: main sleeps here
-            exitCode = 0;
-        }
-    } else {
-        std::fprintf(stderr, "main: a resource failed to open, the program stops (door locked)\n");
+    if (!db.isReady() || !door.isReady() || !queue.isReady() || !nfc.isReady()) {
+        printf("Something failed to open, the program stops (door locked)\n");
+        return 1;
     }
-    return exitCode;
+
+    pthread_t threadNFC = startThread(tNFC, &nfc, 40);
+    startThread(tAccess, &controller, 30);
+    startThread(tDoorTimer, &timer, 20);
+    startThread(tServer, &server, 10);
+
+    printf("Smart Library Room Access running\n");
+    pthread_join(threadNFC, NULL);  // the threads never end: main sleeps here
+    return 0;
 }
