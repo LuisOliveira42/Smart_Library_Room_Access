@@ -4,5 +4,6 @@ test_database
 test_reservation
 *.db
 test_access
+test_hardware
 fake_led
 fake_lock
