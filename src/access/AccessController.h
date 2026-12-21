@@ -1,25 +1,19 @@
-#ifndef ACCESS_ACCESSCONTROLLER_H
-#define ACCESS_ACCESSCONTROLLER_H
-
-// Body of tAccess: pop card -> validate -> door.apply -> timer.arm -> repeat.
-
+#pragma once
 #include "access/AccessValidator.h"
 #include "access/CardQueue.h"
 #include "access/DoorTimer.h"
 #include "database/DatabaseEngine.h"
 #include "device/Door.h"
 
+// Body of tAccess: waits for a card, validates it, opens (or not) the door and starts the timer.
 class AccessController {
-public:
-    AccessController(CardQueue& queue, DatabaseEngine& db, Door& door, DoorTimer& timer);
-
-    void run();                 // never returns
-
 private:
-    CardQueue& queue;
-    AccessValidator validator;
-    Door& door;
-    DoorTimer& timer;
-};
+	CardQueue& queue;				// cards sent by tNFC
+	AccessValidator validator;		// decides GRANTED / DENIED / NO_RESERVATION
+	Door& door;						// LED + lock
+	DoorTimer& timer;				// resets the door after a few seconds
 
-#endif
+public:
+	AccessController(CardQueue& queue, DatabaseEngine& db, Door& door, DoorTimer& timer);
+	void run();						// thread loop, never returns
+};

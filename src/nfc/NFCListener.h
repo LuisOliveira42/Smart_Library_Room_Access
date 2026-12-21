@@ -1,21 +1,15 @@
-#ifndef NFC_NFCLISTENER_H
-#define NFC_NFCLISTENER_H
-
-// Body of tNFC: every 100 ms asks the RC522 for a card and sends it to the CardQueue.
-
+#pragma once
 #include "access/CardQueue.h"
 #include "device/RFIDReader.h"
 
+// Body of tNFC: every 100 ms asks the RC522 for a card and sends it to the CardQueue.
 class NFCListener {
-public:
-    NFCListener(CardQueue& queue, const string& device);
-
-    bool isReady();
-    void run();                 // never returns
-
 private:
-    RFIDReader reader;
-    CardQueue& queue;
-};
+	RFIDReader reader;		// RC522 reader on SPI
+	CardQueue& queue;		// where the cards are sent (to tAccess)
 
-#endif
+public:
+	NFCListener(CardQueue& queue, const string& device);
+	bool isReady();			// true if the reader was opened
+	void run();				// thread loop, never returns
+};

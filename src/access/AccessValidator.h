@@ -1,19 +1,13 @@
-#ifndef ACCESS_ACCESSVALIDATOR_H
-#define ACCESS_ACCESSVALIDATOR_H
-
-// Decides if a card can open the door now: user found -> slot reserved -> owner is this student.
-
+#pragma once
 #include "common/Types.h"
 #include "database/DatabaseEngine.h"
 
+// Decides if a card can open the door now (used by tAccess).
 class AccessValidator {
-public:
-    AccessValidator(DatabaseEngine& db);
-
-    AccessResult validate(const string& cardID, time_t now);
-
 private:
-    DatabaseEngine& db;
-};
+	DatabaseEngine& db;		// where users, reservations and accesses are kept
 
-#endif
+public:
+	AccessValidator(DatabaseEngine& db);
+	AccessResult validate(const string& cardID, time_t now);	// GRANTED, DENIED or NO_RESERVATION
+};

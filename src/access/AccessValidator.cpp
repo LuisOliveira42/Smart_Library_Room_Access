@@ -1,30 +1,32 @@
 #include "access/AccessValidator.h"
 
-AccessValidator::AccessValidator(DatabaseEngine& db) : db(db)
-{
-}
+AccessValidator::AccessValidator(DatabaseEngine& db) :db(db) {}
 
-AccessResult AccessValidator::validate(const string& cardID, time_t now)
-{
-    User student;
-    User owner;
-    time_t slot = now - (now % SLOT_SECONDS);   // 17:42 -> 17:00
+AccessResult AccessValidator::validate(const string& cardID, time_t now) {
+	User student;
+	User owner;
+	time_t slot = now - (now % SLOT_SECONDS);	// start of the current hour (17:42 -> 17:00)
 
-    if (db.findUser(cardID, student) != DB_OK) {
-        return ACCESS_DENIED;                   // unknown card
-    }
+	// 1. the card must belong to a registered student
+	if (db.findUser(cardID, student) != DB_OK) {
+		return ACCESS_DENIED;
+	}
 
-    DbResult found = db.findRoomOwner(slot, owner);
-    if (found == DB_NOT_FOUND) {
-        return ACCESS_NO_RESERVATION;
-    }
-    if (found != DB_OK || owner.studentNumber != student.studentNumber) {
-        return ACCESS_DENIED;                   // someone else's reservation
-    }
+	// 2. the current hour must be reserved by someone
+	DbResult found = db.findRoomOwner(slot, owner);
+	if (found == DB_NOT_FOUND) {
+		return ACCESS_NO_RESERVATION;
+	}
 
-    AccessRecord record;
-    record.studentNumber = student.studentNumber;
-    record.accessTime = now;
-    db.saveAccessRecord(record);
-    return ACCESS_GRANTED;
+	// 3. the reservation must be from this student (another student's reservation -> red)
+	if (found != DB_OK || owner.studentNumber != student.studentNumber) {
+		return ACCESS_DENIED;
+	}
+
+	// 4. access granted: save it in the access records
+	AccessRecord record;
+	record.studentNumber = student.studentNumber;
+	record.accessTime = now;
+	db.saveAccessRecord(record);
+	return ACCESS_GRANTED;
 }

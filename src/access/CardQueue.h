@@ -1,22 +1,16 @@
-#ifndef ACCESS_CARDQUEUE_H
-#define ACCESS_CARDQUEUE_H
-
-// POSIX message queue from tNFC (push) to tAccess (pop blocks until a card arrives).
-
+#pragma once
 #include <mqueue.h>
 #include "common/Types.h"
 
+// POSIX message queue between tNFC (push) and tAccess (pop sleeps until a card arrives).
 class CardQueue {
-public:
-    CardQueue();                    // creates the queue
-    ~CardQueue();                   // closes and removes the queue
-
-    bool isReady();
-    void push(const string& cardID);
-    string pop();
-
 private:
-    mqd_t mq;
-};
+	mqd_t mq;							// descriptor of the message queue
 
-#endif
+public:
+	CardQueue();						// creates (opens) the queue
+	~CardQueue();						// closes and removes the queue
+	bool isReady();						// true if the queue was opened
+	void push(const string& cardID);	// sends a card ID (used by tNFC)
+	string pop();						// waits for a card ID (used by tAccess)
+};

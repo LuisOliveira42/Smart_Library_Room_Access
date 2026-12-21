@@ -1,23 +1,22 @@
+#include <cstdio>
 #include "access/AccessController.h"
 
-#include <cstdio>
+AccessController::AccessController(CardQueue& queue, DatabaseEngine& db, Door& door, DoorTimer& timer) :queue(queue), validator(db), door(door), timer(timer) {}
 
-AccessController::AccessController(CardQueue& queue, DatabaseEngine& db, Door& door, DoorTimer& timer)
-    : queue(queue), validator(db), door(door), timer(timer)
-{
-}
+void AccessController::run() {
+	const char* names[] = { "GRANTED", "DENIED", "NO_RESERVATION" };	// same order as AccessResult
 
-void AccessController::run()
-{
-    const char* names[] = { "GRANTED", "DENIED", "NO_RESERVATION" };   // same order as AccessResult
+	while (true) {
+		// 1. wait for a card from tNFC
+		string cardID = queue.pop();	// sleeps here until a card arrives
 
-    while (true) {
-        string cardID = queue.pop();        // sleeps here until a card arrives
-        AccessResult result = validator.validate(cardID, time(NULL));
-        door.apply(result);
-        timer.arm();
+		// 2. decide, show it on the LED/lock and start the timer to reset the door
+		AccessResult result = validator.validate(cardID, time(NULL));
+		door.apply(result);
+		timer.arm();
 
-        printf("Card %s: %s\n", cardID.c_str(), names[result]);
-        fflush(stdout);
-    }
+		// 3. show the result on the console
+		printf("Card %s: %s\n", cardID.c_str(), names[result]);
+		fflush(stdout);
+	}
 }

@@ -1,21 +1,15 @@
-#ifndef ACCESS_DOORTIMER_H
-#define ACCESS_DOORTIMER_H
-
-// Body of tDoorTimer: waits for SIGALRM (sigwait), then LED off and door locked.
-// arm() (from tAccess) starts the timer again. main must block SIGALRM before creating threads.
-
+#pragma once
 #include "device/Door.h"
 
+// Body of tDoorTimer: waits for SIGALRM (sigwait), then turns the LED off and locks the door.
+// arm() is called by tAccess. main must block SIGALRM before creating the threads.
 class DoorTimer {
-public:
-    DoorTimer(Door& door, int seconds);
-
-    void run();                 // never returns
-    void arm();
-
 private:
-    Door& door;
-    int seconds;
-};
+	Door& door;			// door to reset when the time ends
+	int seconds;		// how long the LED/lock stay on
 
-#endif
+public:
+	DoorTimer(Door& door, int seconds);
+	void run();			// thread loop, never returns
+	void arm();			// starts (or restarts) the timer
+};
