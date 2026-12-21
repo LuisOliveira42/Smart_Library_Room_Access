@@ -4,7 +4,8 @@
 CC       = gcc
 CXX      = g++
 CFLAGS   = -O2 -Ithird_party/mongoose
-CXXFLAGS = -std=c++17 -Wall -Wextra -O2 -Isrc -Ithird_party/mongoose
+# -Wno-unused-result: the drivers are written with write() without checking the result
+CXXFLAGS = -std=c++17 -Wall -Wextra -Wno-unused-result -O2 -Isrc -Ithird_party/mongoose
 LDLIBS   = -lsqlite3 -lpthread -lrt
 
 # all .cpp files of the program + the mongoose HTTP library

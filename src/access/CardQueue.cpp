@@ -2,8 +2,8 @@
 #include <fcntl.h>
 #include "access/CardQueue.h"
 
-#define QUEUE_NAME   "/slra_cards"		// name of the queue in /dev/mqueue
-#define MESSAGE_SIZE 16					// 8 hex chars + '\0' fit with room to spare
+const char* QUEUE_NAME = "/slra_cards";	// name of the queue in /dev/mqueue
+const int MESSAGE_SIZE = 16;			// 8 hex chars + '\0' fit with room to spare
 
 CardQueue::CardQueue() {
 	// queue attributes: up to 10 cards waiting, 16 bytes each

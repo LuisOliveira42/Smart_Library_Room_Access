@@ -1,6 +1,7 @@
 #pragma once
 #include "common/Types.h"
 #include "database/DatabaseEngine.h"
+using namespace std;
 
 // Decides if a card can open the door now (used by tAccess).
 class AccessValidator {

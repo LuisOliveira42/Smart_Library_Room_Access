@@ -13,10 +13,8 @@ RGBLed::RGBLed(const string& path) {
 
 RGBLed::~RGBLed() {
 	// turn the LED off and close the driver
-	if (fd >= 0) {
-		changeColor(COLOR_OFF);
-		close(fd);
-	}
+	changeColor(COLOR_OFF);
+	close(fd);
 }
 
 bool RGBLed::isReady() {
@@ -25,7 +23,5 @@ bool RGBLed::isReady() {
 
 void RGBLed::changeColor(Color c) {
 	char value = '0' + c;			// COLOR_RED (1) -> '1'
-	if (write(fd, &value, 1) != 1) {
-		perror("RGBLed: write");
-	}
+	write(fd, &value, 1);			// the driver reads one character
 }

@@ -13,10 +13,8 @@ ElectricLock::ElectricLock(const string& path) {
 
 ElectricLock::~ElectricLock() {
 	// leave the door locked and close the driver
-	if (fd >= 0) {
-		lock();
-		close(fd);
-	}
+	lock();
+	close(fd);
 }
 
 bool ElectricLock::isReady() {
@@ -24,13 +22,9 @@ bool ElectricLock::isReady() {
 }
 
 void ElectricLock::unlock() {
-	if (write(fd, "1", 1) != 1) {		// '1' = unlocked
-		perror("ElectricLock: write");
-	}
+	write(fd, "1", 1);		// '1' = unlocked
 }
 
 void ElectricLock::lock() {
-	if (write(fd, "0", 1) != 1) {		// '0' = locked
-		perror("ElectricLock: write");
-	}
+	write(fd, "0", 1);		// '0' = locked
 }

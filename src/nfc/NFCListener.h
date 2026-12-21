@@ -1,6 +1,7 @@
 #pragma once
 #include "access/CardQueue.h"
 #include "device/RFIDReader.h"
+using namespace std;
 
 // Body of tNFC: every 100 ms asks the RC522 for a card and sends it to the CardQueue.
 class NFCListener {

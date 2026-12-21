@@ -1,6 +1,7 @@
 #pragma once
 #include <mqueue.h>
 #include "common/Types.h"
+using namespace std;
 
 // POSIX message queue between tNFC (push) and tAccess (pop sleeps until a card arrives).
 class CardQueue {
