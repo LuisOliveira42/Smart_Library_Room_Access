@@ -13,6 +13,9 @@ private:
 	Door& door;						// LED + lock
 	DoorTimer& timer;				// resets the door after a few seconds
 
+	void handleCard(const string& cardID);								// validates one card and controls the door
+	void printResult(const string& cardID, AccessResult result);		// writes the card and the result on the console
+
 public:
 	AccessController(CardQueue& queue, DatabaseEngine& db, Door& door, DoorTimer& timer);
 	void run();						// thread loop, never returns

@@ -57,12 +57,16 @@ pthread_t startThread(void* (*function)(void*), void* arg, int priority) {
 	return thread;
 }
 
-int main() {
-	// block SIGALRM before creating threads, so only sigwait() in tDoorTimer gets it
+// Blocks SIGALRM before creating threads, so only sigwait() in tDoorTimer gets it
+void blockAlarmSignal() {
 	sigset_t set;
 	sigemptyset(&set);
 	sigaddset(&set, SIGALRM);
 	pthread_sigmask(SIG_BLOCK, &set, NULL);
+}
+
+int main() {
+	blockAlarmSignal();
 
 	// create the objects: database, door (LED + lock), queue, reader, timer, controller, server
 	DatabaseEngine db("/root/library.db");

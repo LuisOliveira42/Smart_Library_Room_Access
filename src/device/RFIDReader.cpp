@@ -65,33 +65,36 @@ RFIDReader::RFIDReader(const string& path) {
 		perror("RFIDReader: cannot open SPI device");
 	}
 	else {
-		// restart the chip
-		writeReg(CommandReg, CMD_SOFTRESET);
-		usleep(50000);							// 50 ms for the chip to restart
-
-		// internal timer = 25 ms timeout while waiting for a card answer
-		writeReg(TModeReg, TIMER_AUTO);
-		writeReg(TPrescalerReg, TIMER_PRESCALER);
-		writeReg(TReloadRegH, TIMER_RELOAD >> 8);
-		writeReg(TReloadRegL, TIMER_RELOAD & 0xFF);
-
-		// modulation, CRC preset and antenna on
-		writeReg(TxASKReg, FORCE_100_ASK);
-		writeReg(ModeReg, CRC_START_6363);
-		writeReg(TxControlReg, ANTENNA_ON);
+		startChip();
 	}
 }
 
 RFIDReader::~RFIDReader() {
 	// antenna off and close the SPI device
-	if (fd >= 0) {
-		writeReg(TxControlReg, ANTENNA_OFF);
-		close(fd);
-	}
+	writeReg(TxControlReg, ANTENNA_OFF);
+	close(fd);
 }
 
 bool RFIDReader::isReady() {
 	return fd >= 0;
+}
+
+// Restarts the RC522 and sets it up to talk to the cards
+void RFIDReader::startChip() {
+	// restart the chip
+	writeReg(CommandReg, CMD_SOFTRESET);
+	usleep(50000);								// 50 ms for the chip to restart
+
+	// internal timer = 25 ms timeout while waiting for a card answer
+	writeReg(TModeReg, TIMER_AUTO);
+	writeReg(TPrescalerReg, TIMER_PRESCALER);
+	writeReg(TReloadRegH, TIMER_RELOAD >> 8);
+	writeReg(TReloadRegL, TIMER_RELOAD & 0xFF);
+
+	// modulation, CRC preset and antenna on
+	writeReg(TxASKReg, FORCE_100_ASK);
+	writeReg(ModeReg, CRC_START_6363);
+	writeReg(TxControlReg, ANTENNA_ON);
 }
 
 // One 2-byte SPI transfer: sends [address][value], the answer is the second byte received
@@ -121,10 +124,6 @@ void RFIDReader::writeReg(unsigned char reg, unsigned char value) {
 
 // Sends bytes to the card and waits for its answer. Returns bytes received, -1 on error.
 int RFIDReader::transceive(unsigned char* send, int sendLen, unsigned char* back, int backMax, unsigned char lastBits) {
-	int received = -1;
-	unsigned char flags = 0;
-	int loops = 0;
-
 	// stop any command, clear the flags and empty the FIFO
 	writeReg(CommandReg, CMD_IDLE);
 	writeReg(ComIrqReg, CLEAR_ALL_FLAGS);
@@ -140,74 +139,98 @@ int RFIDReader::transceive(unsigned char* send, int sendLen, unsigned char* back
 	writeReg(CommandReg, CMD_TRANSCEIVE);
 	writeReg(BitFramingReg, START_SEND | lastBits);
 
-	// wait for the answer or the 25 ms timeout (loops < 2000 avoids a hang if the chip is unplugged)
+	// wait for the card and, if it answered, copy the answer from the FIFO
+	if (!waitForAnswer()) {
+		return -1;
+	}
+	return readFIFO(back, backMax);
+}
+
+// Waits for the answer or the 25 ms timeout. True if the card answered without errors.
+bool RFIDReader::waitForAnswer() {
+	unsigned char flags = 0;
+	int loops = 0;
+
+	// loops < 2000 avoids a hang if the chip is unplugged
 	do {
 		flags = readReg(ComIrqReg);
 		loops++;
 	} while (!(flags & (FLAG_RX_DONE | FLAG_IDLE | FLAG_TIMEOUT)) && loops < 2000);
 
-	// if there was an answer without errors, copy it from the FIFO
-	if ((flags & (FLAG_RX_DONE | FLAG_IDLE)) && !(readReg(ErrorReg) & ANY_ERROR)) {
-		received = readReg(FIFOLevelReg);
-		if (received > backMax) {
-			received = backMax;
-		}
-		for (int i = 0; i < received; i++) {
-			back[i] = readReg(FIFODataReg);
-		}
+	return (flags & (FLAG_RX_DONE | FLAG_IDLE)) && !(readReg(ErrorReg) & ANY_ERROR);
+}
+
+// Copies the card's answer from the FIFO to "back" (at most backMax bytes). Returns how many.
+int RFIDReader::readFIFO(unsigned char* back, int backMax) {
+	int received = readReg(FIFOLevelReg);		// bytes waiting in the FIFO
+	if (received > backMax) {
+		received = backMax;
+	}
+	for (int i = 0; i < received; i++) {
+		back[i] = readReg(FIFODataReg);
 	}
 	return received;
 }
 
-// cardID is the UID in hex, e.g. "A1B2C3D4"
-bool RFIDReader::readCard(string& cardID) {
-	unsigned char cmd[7];
-	unsigned char uid[5];
+// REQA: asks if there is a card in front of the reader (the card answers 2 bytes)
+bool RFIDReader::isCardPresent() {
+	unsigned char cmd[1] = {CARD_REQA};
+	unsigned char answer[2];
+	return transceive(cmd, 1, answer, 2, REQA_BITS) == 2;
+}
+
+// Anticollision: the card sends its UID (4 bytes) + BCC (XOR of the 4 bytes)
+bool RFIDReader::readUID(unsigned char* uid) {
+	unsigned char cmd[2] = {CARD_SEL_CL1, NVB_ANTICOLL};
+	return transceive(cmd, 2, uid, 5, 0) == 5 &&
+		(uid[0] ^ uid[1] ^ uid[2] ^ uid[3]) == uid[4] &&	// BCC check
+		uid[0] != CASCADE_TAG;								// only 4-byte UIDs
+}
+
+// SELECT: sends the UID + BCC, the card answers with 1 byte (SAK). Needs the CRC on.
+bool RFIDReader::selectCard(unsigned char* uid) {
+	unsigned char cmd[7] = {CARD_SEL_CL1, NVB_SELECT, uid[0], uid[1], uid[2], uid[3], uid[4]};
 	unsigned char sak[1];
-	bool ok = false;
+	return transceive(cmd, 7, sak, 1, 0) == 1;
+}
 
-	// 1. REQA: is there a card? (answer: 2 bytes)
-	cmd[0] = CARD_REQA;
-	ok = fd >= 0 && transceive(cmd, 1, uid, 2, REQA_BITS) == 2;
+// HALT: puts the card to sleep until it leaves the reader, so it is read only once. Needs the CRC on.
+void RFIDReader::haltCard() {
+	unsigned char cmd[2] = {CARD_HLTA, 0x00};
+	unsigned char answer[1];
+	transceive(cmd, 2, answer, 1, 0);			// the card does not answer HALT
+}
 
-	// 2. Anticollision: card sends UID (4 bytes) + BCC (XOR of the 4 bytes)
-	if (ok) {
-		cmd[0] = CARD_SEL_CL1;
-		cmd[1] = NVB_ANTICOLL;
-		ok = transceive(cmd, 2, uid, 5, 0) == 5 &&
-			(uid[0] ^ uid[1] ^ uid[2] ^ uid[3]) == uid[4] &&	// BCC check
-			uid[0] != CASCADE_TAG;								// only 4-byte UIDs
+// Turns the CRC on or off (SELECT and HALT need it, REQA and anticollision don't)
+void RFIDReader::setCRC(bool on) {
+	unsigned char value = 0x00;
+	if (on) {
+		value = CRC_ON;
+	}
+	writeReg(TxModeReg, value);
+	writeReg(RxModeReg, value);
+}
+
+// Reads a card: REQA -> anticollision -> SELECT -> HALT. cardID is the UID in hex, e.g. "A1B2C3D4"
+bool RFIDReader::readCard(string& cardID) {
+	unsigned char uid[5];
+
+	if (!isCardPresent() || !readUID(uid)) {
+		return false;
 	}
 
-	// 3. SELECT + HALT (with CRC): the card sleeps until it leaves, so it is read only once
-	if (ok) {
-		// turn the CRC on (SELECT and HALT need it)
-		writeReg(TxModeReg, CRC_ON);
-		writeReg(RxModeReg, CRC_ON);
+	setCRC(true);
+	bool selected = selectCard(uid);
+	haltCard();
+	setCRC(false);
 
-		// SELECT: send the UID + BCC, the card answers with 1 byte (SAK)
-		cmd[0] = CARD_SEL_CL1;
-		cmd[1] = NVB_SELECT;
-		for (int i = 0; i < 5; i++) {
-			cmd[2 + i] = uid[i];
-		}
-		ok = transceive(cmd, 7, sak, 1, 0) == 1;
-
-		// HALT: put the card to sleep
-		cmd[0] = CARD_HLTA;
-		cmd[1] = 0x00;
-		transceive(cmd, 2, sak, 1, 0);			// the card does not answer HALT
-
-		// turn the CRC off again for the next REQA
-		writeReg(TxModeReg, 0x00);
-		writeReg(RxModeReg, 0x00);
+	if (!selected) {
+		return false;
 	}
 
-	// 4. turn the 4 UID bytes into the hex string
-	if (ok) {
-		char hex[9];
-		snprintf(hex, sizeof(hex), "%02X%02X%02X%02X", uid[0], uid[1], uid[2], uid[3]);
-		cardID = hex;
-	}
-	return ok;
+	// turn the 4 UID bytes into the hex string
+	char hex[9];
+	snprintf(hex, sizeof(hex), "%02X%02X%02X%02X", uid[0], uid[1], uid[2], uid[3]);
+	cardID = hex;
+	return true;
 }

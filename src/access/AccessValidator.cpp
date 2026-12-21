@@ -24,9 +24,13 @@ AccessResult AccessValidator::validate(const string& cardID, time_t now) {
 	}
 
 	// 4. access granted: save it in the access records
+	saveAccess(student.studentNumber, now);
+	return ACCESS_GRANTED;
+}
+
+void AccessValidator::saveAccess(int studentNumber, time_t now) {
 	AccessRecord record;
-	record.studentNumber = student.studentNumber;
+	record.studentNumber = studentNumber;
 	record.accessTime = now;
 	db.saveAccessRecord(record);
-	return ACCESS_GRANTED;
 }

@@ -15,7 +15,10 @@ private:
 	int port;						// TCP port the server listens on
 
 	static void onEvent(struct mg_connection* c, int ev, void* ev_data);			// Mongoose callback (C style, so static)
-	void handleRequest(struct mg_connection* c, struct mg_http_message* hm);	// answers one HTTP request
+	void handleRequest(struct mg_connection* c, struct mg_http_message* hm);	// sends the request to the right function
+	void handleReservation(struct mg_connection* c, struct mg_http_message* hm);	// POST creates, DELETE cancels
+	void serveWebPage(struct mg_connection* c, struct mg_http_message* hm);		// sends the files in /var/www
+	Reservation readReservation(struct mg_http_message* hm);					// reads the JSON body
 	void sendResult(struct mg_connection* c, DbResult result);					// sends the result as JSON
 
 public:

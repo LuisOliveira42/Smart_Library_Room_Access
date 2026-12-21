@@ -34,28 +34,40 @@ void ServerAPI::onEvent(struct mg_connection* c, int ev, void* ev_data) {
 }
 
 void ServerAPI::handleRequest(struct mg_connection* c, struct mg_http_message* hm) {
-	// /reservation: read the JSON body and create or cancel the reservation
 	if (mg_match(hm->uri, mg_str("/reservation"), NULL)) {
-		Reservation r;
-		r.studentNumber = mg_json_get_long(hm->body, "$.studentNumber", 0);	// 0 if missing
-		r.begin = mg_json_get_long(hm->body, "$.begin", 0);					// Unix time in seconds
-
-		if (mg_strcmp(hm->method, mg_str("POST")) == 0) {
-			sendResult(c, manager.create(r));
-		}
-		else if (mg_strcmp(hm->method, mg_str("DELETE")) == 0) {
-			sendResult(c, manager.cancel(r));
-		}
-		else {
-			mg_http_reply(c, 405, "", "");		// method not allowed
-		}
+		handleReservation(c, hm);
 	}
-	// any other path: serve the web page files from /var/www
 	else {
-		struct mg_http_serve_opts opts = {};
-		opts.root_dir = "/var/www";
-		mg_http_serve_dir(c, hm, &opts);
+		serveWebPage(c, hm);		// any other path is a file of the web page
 	}
+}
+
+void ServerAPI::handleReservation(struct mg_connection* c, struct mg_http_message* hm) {
+	Reservation r = readReservation(hm);
+
+	if (mg_strcmp(hm->method, mg_str("POST")) == 0) {
+		sendResult(c, manager.create(r));
+	}
+	else if (mg_strcmp(hm->method, mg_str("DELETE")) == 0) {
+		sendResult(c, manager.cancel(r));
+	}
+	else {
+		mg_http_reply(c, 405, "", "");		// method not allowed
+	}
+}
+
+void ServerAPI::serveWebPage(struct mg_connection* c, struct mg_http_message* hm) {
+	struct mg_http_serve_opts opts = {};
+	opts.root_dir = "/var/www";
+	mg_http_serve_dir(c, hm, &opts);
+}
+
+// Body of the request: {"studentNumber": 1111, "begin": 1798477200}
+Reservation ServerAPI::readReservation(struct mg_http_message* hm) {
+	Reservation r;
+	r.studentNumber = mg_json_get_long(hm->body, "$.studentNumber", 0);	// 0 if missing
+	r.begin = mg_json_get_long(hm->body, "$.begin", 0);					// Unix time in seconds
+	return r;
 }
 
 void ServerAPI::sendResult(struct mg_connection* c, DbResult result) {
