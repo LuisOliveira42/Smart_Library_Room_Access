@@ -25,8 +25,8 @@ DbResult ReservationManager::cancel(const Reservation& r)
     return db.deleteReservation(r);   // NOT_FOUND if the slot is not this student's
 }
 
-// Full hour (17:00, not 17:30) that has not started yet
+// Full hour (17:00, not 17:30) that has not ended yet (the current hour is allowed)
 bool ReservationManager::isValidSlot(time_t begin)
 {
-    return begin % SLOT_SECONDS == 0 && begin > time(NULL);
+    return begin % SLOT_SECONDS == 0 && begin + SLOT_SECONDS > time(NULL);
 }
