@@ -1,6 +1,5 @@
 #include "device/RFIDReader.h"
 #include <cstdio>
-#include <cstring>
 #include <fcntl.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
@@ -101,10 +100,9 @@ void RFIDReader::startChip() {
 unsigned char RFIDReader::transfer(unsigned char address, unsigned char value) {
 	unsigned char tx[2] = {address, value};
 	unsigned char rx[2] = {0, 0};
-	struct spi_ioc_transfer tr;
+	struct spi_ioc_transfer tr = {};		// all fields start at 0
 
 	// describe the transfer and send it with ioctl
-	memset(&tr, 0, sizeof(tr));
 	tr.tx_buf = (unsigned long)tx;
 	tr.rx_buf = (unsigned long)rx;
 	tr.len = 2;
