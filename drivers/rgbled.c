@@ -12,7 +12,7 @@
  *   anything else           rejected with -EINVAL
  *
  * The LED is turned off when the module is loaded and removed.
- * The values match enum class Color in include/common/Types.h.
+ * The values match enum Color in src/common/Types.h.
  */
 
 #include <linux/module.h>
