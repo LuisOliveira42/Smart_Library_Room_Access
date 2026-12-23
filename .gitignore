@@ -7,3 +7,9 @@ test_access
 test_hardware
 fake_led
 fake_lock
+*.ko
+*.mod
+*.mod.c
+.*.cmd
+modules.order
+Module.symvers
