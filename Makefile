@@ -1,11 +1,13 @@
 # make -> PC build | make pi -> Raspberry Pi (Buildroot aarch64-linux-g++ in PATH)
-# make test -> test programs | make clean
+# make test -> test programs | make hwtest -> board test for the Pi | make clean
 
 CC       = gcc
 CXX      = g++
 CFLAGS   = -O2 -Ithird_party/mongoose
 # -Wno-unused-result: the drivers are written with write() without checking the result
 CXXFLAGS = -std=c++17 -Wall -Wextra -Wno-unused-result -O2 -Isrc -Ithird_party/mongoose
+# cross-compiler of Buildroot
+PICXX    = aarch64-linux-g++
 LDLIBS   = -lsqlite3 -lpthread -lrt
 
 # all .cpp files of the program + the mongoose HTTP library
@@ -35,8 +37,12 @@ test:
 	$(CXX) $(CXXFLAGS) tests/ReservationTest.cpp src/reservation/*.cpp $(DB) -o test_reservation $(LDLIBS)
 	$(CXX) $(CXXFLAGS) tests/AccessTest.cpp src/access/*.cpp src/device/*.cpp $(DB) -o test_access $(LDLIBS)
 
+# board test (LED, lock and card reader), always compiled for the Raspberry Pi
+hwtest:
+	$(PICXX) $(CXXFLAGS) tests/HardwareTest.cpp src/device/*.cpp -o test_hardware -lpthread
+
 # remove everything that was built
 clean:
-	rm -f $(OBJ) smartlibrary test_database test_reservation test_access fake_led fake_lock
+	rm -f $(OBJ) smartlibrary test_database test_reservation test_access test_hardware fake_led fake_lock
 
-.PHONY: pi test clean
+.PHONY: pi test hwtest clean
