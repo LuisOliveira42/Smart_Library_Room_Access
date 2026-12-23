@@ -3,76 +3,168 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Library Room Reservation</title>
-<!-- simple style so the page is readable on a phone -->
+<title>Smart Library Room</title>
 <style>
-    body { font-family: Arial, sans-serif; max-width: 360px; margin: 30px auto; padding: 0 10px; }
-    label { display: block; margin-top: 12px; }
-    input, select, button { width: 100%; padding: 8px; margin-top: 4px; font-size: 16px; }
-    button { margin-top: 16px; }
-    #result { margin-top: 16px; font-weight: bold; }
+    /* page: blue header on top, one screen below it */
+    * { box-sizing: border-box; }
+    body { margin: 0 auto; max-width: 420px; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column;
+           font-family: "Segoe UI", Roboto, Arial, sans-serif; color: #1d2733; }
+    header { background: #1f5f8b; color: white; padding: 24px 20px; }
+    h1 { margin: 0; font-size: 21px; }
+    header p { margin: 6px 0 0; font-size: 14px; }
+    .screen { flex: 1; padding: 20px; display: flex; flex-direction: column; }
+
+    /* form */
+    label { font-size: 14px; color: #6b7785; margin: 10px 0 6px; }
+    input, select { width: 100%; height: 48px; padding: 0 12px; font-size: 16px; color: #1d2733;
+                    background: white; border: 1px solid #d5dde5; border-radius: 8px; }
+    button { width: 100%; height: 50px; margin-top: 16px; font-size: 16px; font-weight: 600; cursor: pointer;
+             background: #1f5f8b; color: white; border: 1px solid #1f5f8b; border-radius: 8px; }
+    #cancelButton { background: white; color: #1f5f8b; }
+    #formError { color: #c0392b; font-size: 14px; }
+    #note { margin: auto 0 0; text-align: center; font-size: 13px; color: #6b7785; }
+
+    /* result: green when it worked, red when it did not */
+    #resultScreen { display: none; text-align: center; }
+    #resultMessage { margin: auto 0; }
+    #resultIcon { width: 84px; height: 84px; line-height: 84px; margin: 0 auto; border-radius: 50%; font-size: 44px; }
+    #resultMessage h2 { font-size: 21px; margin: 20px 0 10px; }
+    #resultMessage p { font-size: 15px; color: #6b7785; margin: 0 0 18px; }
+    #resultSlot { display: inline-block; padding: 9px 14px; font-size: 15px; color: #1f5f8b; background: #e3eef6; border-radius: 8px; }
+    .ok h2, .ok #resultIcon { color: #2e8540; }
+    .ok #resultIcon { background: #e4f3e7; }
+    .error h2, .error #resultIcon { color: #c0392b; }
+    .error #resultIcon { background: #fbe7e5; }
 </style>
 </head>
 <body>
-<h1>Library Room Reservation</h1>
 
-<!-- form: student number, day and hour of the reservation -->
-<label>Student number <input id="student" type="number"></label>
-<label>Date <input id="date" type="date"></label>
-<label>Hour <select id="hour"></select></label>
+<header>
+    <h1>Smart Library Room</h1>
+    <p>Study room reservations</p>
+</header>
 
-<!-- Reserve sends POST, Cancel sends DELETE to /reservation -->
-<button onclick="send('POST')">Reserve</button>
-<button onclick="send('DELETE')">Cancel</button>
+<!-- Screen 1: form with the student number, day and hour -->
+<div id="formScreen" class="screen">
+    <label for="student">Student number</label>
+    <input id="student" type="number">
+    <label for="date">Date</label>
+    <input id="date" type="date">
+    <label for="hour">Hour</label>
+    <select id="hour"></select>
 
-<!-- the answer of the server is shown here -->
-<p id="result"></p>
+    <!-- Reserve sends POST, Cancel sends DELETE to /reservation -->
+    <button onclick="send('POST')">Reserve room</button>
+    <button id="cancelButton" onclick="send('DELETE')">Cancel reservation</button>
+    <p id="formError"></p>
+    <p id="note">Reservations are made in 1-hour slots</p>
+</div>
+
+<!-- Screen 2: answer of the server -->
+<div id="resultScreen" class="screen">
+    <div id="resultMessage">
+        <div id="resultIcon"></div>
+        <h2 id="resultTitle"></h2>
+        <p id="resultText"></p>
+        <span id="resultSlot"></span>
+    </div>
+    <button onclick="showForm()">Back</button>
+</div>
 
 <script>
-    // Fill the hour list with full hours 00:00 .. 23:00
-    var hourSelect = document.getElementById("hour");
-    for (var h = 0; h < 24; h++) {
-        var text = (h < 10 ? "0" : "") + h + ":00";
-        hourSelect.innerHTML += '<option value="' + h + '">' + text + '</option>';
+    // Title and text shown for each result the server can send back
+    var messages = {
+        OVERLAP: ["This hour is already reserved", "Please choose another hour"],
+        INVALID_SLOT: ["Invalid hour", "This hour has already ended"],
+        ERROR: ["Server error", "Please try again"],
+        UNREACHABLE: ["Server unreachable", "Check the Wi-Fi connection"]
+    };
+    // These two depend on the button: POST = reserve, DELETE = cancel
+    var okMessages = {
+        POST: ["Reservation confirmed", "Use your student card at the door"],
+        DELETE: ["Reservation cancelled", "This hour is free again"]
+    };
+    var notFoundMessages = {
+        POST: ["Student not found", "Check your student number"],
+        DELETE: ["Reservation not found", "Check the student number, date and hour"]
+    };
+
+    // 8 -> "08"
+    function twoDigits(n) {
+        return (n < 10 ? "0" : "") + n;
     }
 
-    // Text shown for each result the server can send back
-    var messages = {
-        OK: "Done.",
-        NOT_FOUND: "Student or reservation not found.",
-        OVERLAP: "That hour is already reserved.",
-        INVALID_SLOT: "Invalid hour (it must be a full hour in the future).",
-        ERROR: "Server error."
-    };
+    // 17 -> "17:00 – 18:00"
+    function hourText(hour) {
+        return twoDigits(hour) + ":00 – " + twoDigits((hour + 1) % 24) + ":00";
+    }
+
+    // Fills the hour list and starts the form with today's date
+    function fillForm() {
+        var today = new Date();
+        for (var h = 0; h < 24; h++) {
+            document.getElementById("hour").innerHTML += '<option value="' + h + '">' + hourText(h) + '</option>';
+        }
+        document.getElementById("hour").value = today.getHours();
+        document.getElementById("date").value =
+            today.getFullYear() + "-" + twoDigits(today.getMonth() + 1) + "-" + twoDigits(today.getDate());
+    }
 
     // Reads the form, sends the request to the server and shows the answer
     function send(method) {
         var studentNumber = Number(document.getElementById("student").value);
         var date = document.getElementById("date").value;   // "YYYY-MM-DD"
-        var hour = Number(hourSelect.value);
-        var result = document.getElementById("result");
+        var hour = Number(document.getElementById("hour").value);
 
         // Both fields are needed
         if (!studentNumber || !date) {
-            result.textContent = "Fill in the student number and the date.";
+            document.getElementById("formError").textContent = "Fill in the student number and the date.";
             return;
         }
 
         // Local date + hour -> Unix time in seconds (month starts at 0, getTime() is in ms)
         var parts = date.split("-");
         var begin = new Date(parts[0], parts[1] - 1, parts[2], hour).getTime() / 1000;
+        var slot = parts[2] + "/" + parts[1] + "/" + parts[0] + " · " + hourText(hour);
 
-        // Send {studentNumber, begin} as JSON to the server
+        // Send {studentNumber, begin} as JSON and read the JSON answer, e.g. {"result":"OK"}
         fetch("/reservation", {
             method: method,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ studentNumber: studentNumber, begin: begin })
         })
-        // Read the JSON answer, e.g. {"result":"OK"}, and show its message
         .then(function (response) { return response.json(); })
-        .then(function (data) { result.textContent = messages[data.result] || data.result; })
-        .catch(function () { result.textContent = "Cannot reach the server."; });
+        .then(function (data) { showResult(method, data.result, slot); })
+        .catch(function () { showResult(method, "UNREACHABLE", slot); });
     }
+
+    // Shows screen 2 with the message of this result
+    function showResult(method, result, slot) {
+        var message = messages[result];
+        if (result == "OK") {
+            message = okMessages[method];
+        }
+        else if (result == "NOT_FOUND") {
+            message = notFoundMessages[method];
+        }
+
+        document.getElementById("resultMessage").className = (result == "OK") ? "ok" : "error";
+        document.getElementById("resultIcon").textContent = (result == "OK") ? "✓" : "✕";
+        document.getElementById("resultTitle").textContent = message[0];
+        document.getElementById("resultText").textContent = message[1];
+        document.getElementById("resultSlot").textContent = slot;
+        document.getElementById("formScreen").style.display = "none";
+        document.getElementById("resultScreen").style.display = "flex";
+    }
+
+    // Back button: shows screen 1 again (the form keeps what was written)
+    function showForm() {
+        document.getElementById("formError").textContent = "";
+        document.getElementById("resultScreen").style.display = "none";
+        document.getElementById("formScreen").style.display = "flex";
+    }
+
+    fillForm();
 </script>
 </body>
 </html>
