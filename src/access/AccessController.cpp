@@ -19,7 +19,12 @@ void AccessController::handleCard(const string& cardID) {
 }
 
 void AccessController::printResult(const string& cardID, AccessResult result) {
-	const char* names[] = { "GRANTED", "DENIED", "NO_RESERVATION" };	// same order as AccessResult
-	printf("Card %s: %s\n", cardID.c_str(), names[result]);
-	fflush(stdout);
+	string text = "DENIED";
+	if (result == ACCESS_GRANTED) {
+		text = "GRANTED";
+	}
+	else if (result == ACCESS_NO_RESERVATION) {
+		text = "NO_RESERVATION";
+	}
+	printf("Card %s: %s\n", cardID.c_str(), text.c_str());
 }

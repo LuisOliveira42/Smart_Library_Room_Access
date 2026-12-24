@@ -1,7 +1,6 @@
 // Hardware test - checks the board on the Raspberry Pi, one part at a time (run as root).
 // ./test_hardware led | lock | reader | card
 #include <cstdio>
-#include <cstring>
 #include <fcntl.h>
 #include <string>
 #include <unistd.h>
@@ -56,7 +55,7 @@ void testLock() {
 void testReader() {
 	unsigned char tx[2] = {0xEE, 0x00};		// 0xEE = read register 0x37 (VersionReg)
 	unsigned char rx[2] = {0, 0};
-	struct spi_ioc_transfer tr;
+	struct spi_ioc_transfer tr = {};		// all fields start at 0
 
 	// open the SPI device
 	int fd = open(SPI_PATH.c_str(), O_RDWR);
@@ -66,7 +65,6 @@ void testReader() {
 	}
 
 	// one 2-byte transfer: the answer is the second byte
-	memset(&tr, 0, sizeof(tr));
 	tr.tx_buf = (unsigned long)tx;
 	tr.rx_buf = (unsigned long)rx;
 	tr.len = 2;
