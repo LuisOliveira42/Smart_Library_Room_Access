@@ -10,9 +10,6 @@ DatabaseEngine::DatabaseEngine(const string& path) {
 		sqlite3_close(conn);	// sqlite allocates conn even when open fails
 		conn = NULL;
 	}
-	else {
-		sqlite3_exec(conn, "PRAGMA foreign_keys = ON;", NULL, NULL, NULL);	// sqlite has foreign keys off by default
-	}
 }
 
 DatabaseEngine::~DatabaseEngine() {
@@ -35,7 +32,6 @@ DbResult DatabaseEngine::findUser(const string& cardID, User& user) {
 	// read the student number if the card exists
 	if (sqlite3_step(stmt) == SQLITE_ROW) {
 		user.studentNumber = sqlite3_column_int(stmt, 0);
-		user.cardID = cardID;
 		result = DB_OK;
 	}
 	sqlite3_finalize(stmt);	// free the statement

@@ -60,7 +60,7 @@ void testReader() {
 	// open the SPI device
 	int fd = open(SPI_PATH.c_str(), O_RDWR);
 	if (fd < 0) {
-		printf("Reader: cannot open %s\n", SPI_PATH.c_str());
+		perror("Reader: cannot open SPI device");
 		return;
 	}
 

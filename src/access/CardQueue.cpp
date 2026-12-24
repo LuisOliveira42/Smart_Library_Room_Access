@@ -15,7 +15,7 @@ CardQueue::CardQueue() {
 	mq_unlink(QUEUE_NAME);
 	mq = mq_open(QUEUE_NAME, O_CREAT | O_RDWR, 0600, &attr);
 	if (mq == (mqd_t) -1) {
-		printf("CardQueue: cannot create the queue %s\n", QUEUE_NAME);
+		perror("CardQueue: mq_open");
 	}
 }
 

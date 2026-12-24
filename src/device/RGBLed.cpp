@@ -7,7 +7,7 @@ RGBLed::RGBLed(const string& path) {
 	// open the LED driver for writing
 	fd = open(path.c_str(), O_WRONLY);
 	if (fd < 0) {
-		printf("RGBLed: cannot open %s\n", path.c_str());
+		perror("RGBLed: cannot open device");
 	}
 }
 
