@@ -45,10 +45,10 @@ void ServerAPI::handleRequest(struct mg_connection* c, struct mg_http_message* h
 void ServerAPI::handleReservation(struct mg_connection* c, struct mg_http_message* hm) {
 	Reservation r = readReservation(hm);
 
-	if (mg_strcmp(hm->method, mg_str("POST")) == 0) {
+	if (mg_match(hm->method, mg_str("POST"), NULL)) {
 		sendResult(c, manager.create(r));
 	}
-	else if (mg_strcmp(hm->method, mg_str("DELETE")) == 0) {
+	else if (mg_match(hm->method, mg_str("DELETE"), NULL)) {
 		sendResult(c, manager.cancel(r));
 	}
 	else {

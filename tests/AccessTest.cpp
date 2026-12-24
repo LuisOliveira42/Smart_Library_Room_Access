@@ -2,6 +2,7 @@
 // Usage: sqlite3 test.db < database/schema.sql ; ./test_access test.db
 #include <cstdio>
 #include <csignal>
+#include <cstdlib>
 #include <pthread.h>
 #include <unistd.h>
 #include "access/AccessController.h"
@@ -91,6 +92,5 @@ int main(int argc, char* argv[]) {
 	check("after timer -> LED off, locked", lastValue("fake_led") == '0' && lastValue("fake_lock") == '0');
 
 	printf(failures == 0 ? "ALL PASSED\n" : "SOME FAILED\n");
-	fflush(stdout);
-	_exit(failures == 0 ? 0 : 1);	// also ends the threads, which never return
+	exit(failures == 0 ? 0 : 1);	// also ends the threads, which never return
 }

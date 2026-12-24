@@ -20,6 +20,7 @@ private:
 	bool selectCard(unsigned char* uid);									// SELECT the card with this UID
 	void haltCard();														// HALT: card sleeps until it leaves
 	void setCRC(bool on);													// CRC on/off for SELECT and HALT
+	string toHex(unsigned char* uid);										// 4 UID bytes -> "A1B2C3D4"
 
 public:
 	RFIDReader(const string& path);

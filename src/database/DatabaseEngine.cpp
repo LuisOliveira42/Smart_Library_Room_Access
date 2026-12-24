@@ -30,12 +30,12 @@ DbResult DatabaseEngine::findUser(const string& cardID, User& user) {
 
 	pthread_mutex_lock(&dbMutex);	// start of critical section
 	// prepare the query and put the card ID in the "?"
-	sqlite3_prepare_v2(conn, "SELECT student_number, card_id FROM users WHERE card_id = ?;", -1, &stmt, NULL);
+	sqlite3_prepare_v2(conn, "SELECT student_number FROM users WHERE card_id = ?;", -1, &stmt, NULL);
 	sqlite3_bind_text(stmt, 1, cardID.c_str(), -1, SQLITE_TRANSIENT);
-	// read the row if the card exists
+	// read the student number if the card exists
 	if (sqlite3_step(stmt) == SQLITE_ROW) {
 		user.studentNumber = sqlite3_column_int(stmt, 0);
-		user.cardID = (const char*) sqlite3_column_text(stmt, 1);
+		user.cardID = cardID;
 		result = DB_OK;
 	}
 	sqlite3_finalize(stmt);	// free the statement
@@ -50,12 +50,11 @@ DbResult DatabaseEngine::findStudent(int studentNumber, User& user) {
 
 	pthread_mutex_lock(&dbMutex);	// start of critical section
 	// prepare the query and put the student number in the "?"
-	sqlite3_prepare_v2(conn, "SELECT student_number, card_id FROM users WHERE student_number = ?;", -1, &stmt, NULL);
+	sqlite3_prepare_v2(conn, "SELECT student_number FROM users WHERE student_number = ?;", -1, &stmt, NULL);
 	sqlite3_bind_int(stmt, 1, studentNumber);
-	// read the row if the student exists
+	// the student exists if a row comes back
 	if (sqlite3_step(stmt) == SQLITE_ROW) {
-		user.studentNumber = sqlite3_column_int(stmt, 0);
-		user.cardID = (const char*) sqlite3_column_text(stmt, 1);
+		user.studentNumber = studentNumber;
 		result = DB_OK;
 	}
 	sqlite3_finalize(stmt);	// free the statement
@@ -67,18 +66,14 @@ DbResult DatabaseEngine::findStudent(int studentNumber, User& user) {
 DbResult DatabaseEngine::findRoomOwner(time_t slot, User& owner) {
 	DbResult result = DB_NOT_FOUND;
 	sqlite3_stmt* stmt;
-	// join reservations with users to get the card of the student that reserved this hour
-	const char* sql = "SELECT users.student_number, users.card_id FROM reservations "
-		"JOIN users ON users.student_number = reservations.student_number "
-		"WHERE reservations.begin_time = ?;";
 
 	pthread_mutex_lock(&dbMutex);	// start of critical section
-	sqlite3_prepare_v2(conn, sql, -1, &stmt, NULL);
+	// prepare the query and put the hour in the "?"
+	sqlite3_prepare_v2(conn, "SELECT student_number FROM reservations WHERE begin_time = ?;", -1, &stmt, NULL);
 	sqlite3_bind_int64(stmt, 1, slot);
-	// read the owner if the hour is reserved
+	// read the student that reserved this hour
 	if (sqlite3_step(stmt) == SQLITE_ROW) {
 		owner.studentNumber = sqlite3_column_int(stmt, 0);
-		owner.cardID = (const char*) sqlite3_column_text(stmt, 1);
 		result = DB_OK;
 	}
 	sqlite3_finalize(stmt);	// free the statement

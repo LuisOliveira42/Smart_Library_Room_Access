@@ -61,7 +61,7 @@ RFIDReader::RFIDReader(const string& path) {
 	// open the SPI device and set SPI mode 0
 	fd = open(path.c_str(), O_RDWR);
 	if (fd < 0 || ioctl(fd, SPI_IOC_WR_MODE, &mode) < 0) {
-		perror("RFIDReader: cannot open SPI device");
+		printf("RFIDReader: cannot open %s\n", path.c_str());
 	}
 	else {
 		startChip();
@@ -147,15 +147,24 @@ int RFIDReader::transceive(unsigned char* send, int sendLen, unsigned char* back
 // Waits for the answer or the 25 ms timeout. True if the card answered without errors.
 bool RFIDReader::waitForAnswer() {
 	unsigned char flags = 0;
-	int loops = 0;
 
-	// loops < 2000 avoids a hang if the chip is unplugged
-	do {
+	// read the flags until the card answers or the timer runs out (at most 2000 times, in case the chip is unplugged)
+	for (int i = 0; i < 2000; i++) {
 		flags = readReg(ComIrqReg);
-		loops++;
-	} while (!(flags & (FLAG_RX_DONE | FLAG_IDLE | FLAG_TIMEOUT)) && loops < 2000);
+		if (flags & (FLAG_RX_DONE | FLAG_IDLE | FLAG_TIMEOUT)) {
+			break;
+		}
+	}
 
-	return (flags & (FLAG_RX_DONE | FLAG_IDLE)) && !(readReg(ErrorReg) & ANY_ERROR);
+	// no answer (timeout)
+	if (!(flags & (FLAG_RX_DONE | FLAG_IDLE))) {
+		return false;
+	}
+	// answer with errors
+	if (readReg(ErrorReg) & ANY_ERROR) {
+		return false;
+	}
+	return true;
 }
 
 // Copies the card's answer from the FIFO to "back" (at most backMax bytes). Returns how many.
@@ -180,9 +189,20 @@ bool RFIDReader::isCardPresent() {
 // Anticollision: the card sends its UID (4 bytes) + BCC (XOR of the 4 bytes)
 bool RFIDReader::readUID(unsigned char* uid) {
 	unsigned char cmd[2] = {CARD_SEL_CL1, NVB_ANTICOLL};
-	return transceive(cmd, 2, uid, 5, 0) == 5 &&
-		(uid[0] ^ uid[1] ^ uid[2] ^ uid[3]) == uid[4] &&	// BCC check
-		uid[0] != CASCADE_TAG;								// only 4-byte UIDs
+
+	// the card must answer 5 bytes
+	if (transceive(cmd, 2, uid, 5, 0) != 5) {
+		return false;
+	}
+	// BCC check: the 5th byte is the XOR of the 4 UID bytes
+	if ((uid[0] ^ uid[1] ^ uid[2] ^ uid[3]) != uid[4]) {
+		return false;
+	}
+	// only 4-byte UIDs are supported
+	if (uid[0] == CASCADE_TAG) {
+		return false;
+	}
+	return true;
 }
 
 // SELECT: sends the UID + BCC, the card answers with 1 byte (SAK). Needs the CRC on.
@@ -226,9 +246,18 @@ bool RFIDReader::readCard(string& cardID) {
 		return false;
 	}
 
-	// turn the 4 UID bytes into the hex string
-	char hex[9];
-	snprintf(hex, sizeof(hex), "%02X%02X%02X%02X", uid[0], uid[1], uid[2], uid[3]);
-	cardID = hex;
+	cardID = toHex(uid);
 	return true;
+}
+
+// Turns the 4 UID bytes into a hex string, e.g. {0xA1, 0xB2, 0xC3, 0xD4} -> "A1B2C3D4"
+string RFIDReader::toHex(unsigned char* uid) {
+	const char digits[] = "0123456789ABCDEF";
+	string hex = "";
+
+	for (int i = 0; i < 4; i++) {
+		hex += digits[uid[i] / 16];		// first hex digit of the byte
+		hex += digits[uid[i] % 16];		// second hex digit of the byte
+	}
+	return hex;
 }

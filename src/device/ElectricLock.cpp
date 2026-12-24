@@ -7,7 +7,7 @@ ElectricLock::ElectricLock(const string& path) {
 	// open the lock driver for writing
 	fd = open(path.c_str(), O_WRONLY);
 	if (fd < 0) {
-		perror("ElectricLock: cannot open device");
+		printf("ElectricLock: cannot open %s\n", path.c_str());
 	}
 }
 
