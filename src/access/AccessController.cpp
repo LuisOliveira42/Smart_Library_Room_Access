@@ -27,5 +27,4 @@ void AccessController::printResult(const string& cardID, AccessResult result) {
 		text = "NO_RESERVATION";
 	}
 	printf("Card %s: %s\n", cardID.c_str(), text.c_str());
-	fflush(stdout);		// show the line now, even when the output goes to a file
 }

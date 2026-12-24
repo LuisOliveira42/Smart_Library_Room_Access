@@ -246,18 +246,9 @@ bool RFIDReader::readCard(string& cardID) {
 		return false;
 	}
 
-	cardID = toHex(uid);
+	// turn the 4 UID bytes into the hex string
+	char hex[9];
+	snprintf(hex, sizeof(hex), "%02X%02X%02X%02X", uid[0], uid[1], uid[2], uid[3]);
+	cardID = hex;
 	return true;
-}
-
-// Turns the 4 UID bytes into a hex string, e.g. {0xA1, 0xB2, 0xC3, 0xD4} -> "A1B2C3D4"
-string RFIDReader::toHex(unsigned char* uid) {
-	const char digits[] = "0123456789ABCDEF";
-	string hex = "";
-
-	for (int i = 0; i < 4; i++) {
-		hex += digits[uid[i] / 16];		// first hex digit of the byte
-		hex += digits[uid[i] % 16];		// second hex digit of the byte
-	}
-	return hex;
 }

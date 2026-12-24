@@ -91,10 +91,7 @@
 
     // 8 -> "08"
     function twoDigits(n) {
-        if (n < 10) {
-            return "0" + n;
-        }
-        return "" + n;
+        return (n < 10 ? "0" : "") + n;
     }
 
     // 17 -> "17:00 – 18:00"
@@ -151,14 +148,8 @@
             message = notFoundMessages[method];
         }
 
-        if (result == "OK") {
-            document.getElementById("resultMessage").className = "ok";
-            document.getElementById("resultIcon").textContent = "✓";
-        }
-        else {
-            document.getElementById("resultMessage").className = "error";
-            document.getElementById("resultIcon").textContent = "✕";
-        }
+        document.getElementById("resultMessage").className = (result == "OK") ? "ok" : "error";
+        document.getElementById("resultIcon").textContent = (result == "OK") ? "✓" : "✕";
         document.getElementById("resultTitle").textContent = message[0];
         document.getElementById("resultText").textContent = message[1];
         document.getElementById("resultSlot").textContent = slot;
