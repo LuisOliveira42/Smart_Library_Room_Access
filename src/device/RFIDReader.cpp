@@ -61,7 +61,7 @@ RFIDReader::RFIDReader(const string& path) {
 	// open the SPI device and set SPI mode 0
 	fd = open(path.c_str(), O_RDWR);
 	if (fd < 0 || ioctl(fd, SPI_IOC_WR_MODE, &mode) < 0) {
-		perror("RFIDReader: cannot open SPI device");
+		printf("RFIDReader: cannot open %s\n", path.c_str());
 	}
 	else {
 		startChip();
