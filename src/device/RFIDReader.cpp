@@ -104,7 +104,7 @@ unsigned char RFIDReader::transfer(unsigned char address, unsigned char value) {
 	struct spi_ioc_transfer tr;
 
 	// describe the transfer and send it with ioctl
-	memset(&tr, 0, sizeof(tr));
+	memset(&tr, 0, sizeof(tr)); // zero the struct to avoid garbage in the unused fields
 	tr.tx_buf = (unsigned long)tx;
 	tr.rx_buf = (unsigned long)rx;
 	tr.len = 2;
