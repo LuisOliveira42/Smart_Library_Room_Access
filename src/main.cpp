@@ -1,13 +1,13 @@
 // Smart Library Room Access - main program (runs on the Raspberry Pi as root).
-#include <csignal>
-#include <cstdio>
-#include <cstdlib>
-#include <pthread.h>
+//#include <csignal>
+//#include <cstdio>
+//#include <cstdlib>
+//#include <pthread.h>
 #include "access/AccessController.h"
-#include "access/CardQueue.h"
-#include "access/DoorTimer.h"
-#include "database/DatabaseEngine.h"
-#include "device/Door.h"
+//#include "access/CardQueue.h"
+//#include "access/DoorTimer.h"
+//#include "database/DatabaseEngine.h"
+//#include "device/Door.h"
 #include "nfc/NFCListener.h"
 #include "server/ServerAPI.h"
 

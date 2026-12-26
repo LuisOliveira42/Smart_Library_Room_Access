@@ -6,17 +6,21 @@ AccessController::AccessController(CardQueue& queue, DatabaseEngine& db, Door& d
 void AccessController::run() {
 	while (true) {
 		string cardID = queue.pop();	// sleeps here until tNFC sends a card
-		handleCard(cardID);
+		//handleCard(cardID);
+		AccessResult result = validator.validate(cardID, time(NULL));
+		door.apply(result);
+		timer.arm();
+		printResult(cardID, result);
 	}
 }
 
-void AccessController::handleCard(const string& cardID) {
+//void AccessController::handleCard(const string& cardID) {
 	// decide, show it on the LED/lock and start the timer to reset the door
-	AccessResult result = validator.validate(cardID, time(NULL));
-	door.apply(result);
-	timer.arm();
-	printResult(cardID, result);
-}
+//	AccessResult result = validator.validate(cardID, time(NULL));
+//	door.apply(result);
+//	timer.arm();
+//	printResult(cardID, result);
+//}
 
 void AccessController::printResult(const string& cardID, AccessResult result) {
 	string text = "DENIED";

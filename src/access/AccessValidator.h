@@ -8,7 +8,7 @@ class AccessValidator {
 private:
 	DatabaseEngine& db;		// where users, reservations and accesses are kept
 
-	void saveAccess(int studentNumber, time_t now);		// saves a granted entry in access_records
+	//void saveAccess(int studentNumber, time_t now);		// saves a granted entry in access_records
 
 public:
 	AccessValidator(DatabaseEngine& db);
