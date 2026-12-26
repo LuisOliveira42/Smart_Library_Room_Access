@@ -2,8 +2,6 @@
 #include "access/AccessValidator.h"
 #include "access/CardQueue.h"
 #include "access/DoorTimer.h"
-//#include "database/DatabaseEngine.h"
-//#include "device/Door.h"
 
 // Body of tAccess: waits for a card, validates it, opens (or not) the door and starts the timer.
 class AccessController {
